@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>撸猫模拟器</title>
+<style>
+:root{
+  --bg:#f7f2e7; --ink:#33302a; --ring:#2e2a24;
+  --chip:rgba(255,253,247,.94); --pop:#fffdf7; --pop-line:#e7dbc3; --pop-ink:#3a3122;
+  color-scheme:light;
+}
+body.night{ --bg:#161310; --ink:#e9e2d2; --ring:#e9e2d2; --chip:rgba(38,33,26,.92); color-scheme:dark; }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased;transition:background .25s ease}
+button{font-family:inherit;cursor:pointer}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.wrap{max-width:1460px;margin:0 auto;padding:14px 18px 20px}
+@media(max-width:640px){.wrap{padding:10px 10px 14px}}
+
+/* ---------- stage: one big photo, nothing else ---------- */
+.stage{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:3/2;background:#d9c8a6;touch-action:none;user-select:none;-webkit-user-select:none;cursor:none;box-shadow:0 14px 40px rgba(84,58,24,.14)}
+body.night .stage{box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.stage img.cat{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;transition:filter .25s ease}
+.stage img.tail-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:1;opacity:0;clip-path:inset(26% 6% 12% 66%);-webkit-mask-image:linear-gradient(90deg,transparent 66%,black 74%);mask-image:linear-gradient(90deg,transparent 66%,black 74%);transform-origin:70% 46%;will-change:transform,opacity}
+.stage img.fur-ghost{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:2;opacity:0;transition:opacity .16s;will-change:transform,clip-path}
+body.night .stage img.cat,body.night .stage img.tail-layer,body.night .stage img.fur-ghost{filter:brightness(.68) saturate(.85) hue-rotate(-8deg)}
+.sheen{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.stage .vig{position:absolute;inset:0;box-shadow:inset 0 0 90px rgba(60,35,5,.20);pointer-events:none;z-index:3}
+
+/* the hand: a real photo (transparent cutout), entering from the
+   bottom edge, wrist and knit sleeve and all; the fingertips rest
+   where the pointer is */
+.hand{position:absolute;left:0;top:0;z-index:5;pointer-events:none;display:block;height:auto;will-change:left,top,transform;filter:drop-shadow(-10px 14px 14px rgba(60,35,5,.28));transition:opacity .2s ease-out}
+.stage:not(.in) .hand{opacity:.0}
+.stage.in .hand{opacity:1}
+.moon-btn{position:absolute;right:14px;top:14px;z-index:7;width:46px;height:46px;border-radius:50%;border:none;background:var(--chip);color:#4a4234;display:grid;place-items:center;box-shadow:0 4px 14px rgba(60,40,10,.18);padding:0}
+body.night .moon-btn{color:#efe6cf}
+.moon-btn svg{width:21px;height:21px}
+
+/* ---------- toolbar: fur swatches left, three quiet icons right ---------- */
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:16px;flex-wrap:wrap}
+.swatches{display:flex;gap:13px;flex-wrap:wrap}
+.swatch{position:relative;width:52px;height:52px;border-radius:50%;border:none;padding:0;background:#ddd;flex:0 0 auto}
+.swatch img{width:100%;height:100%;border-radius:50%;object-fit:cover;transform:scale(2.3);pointer-events:none;display:block}
+.swatch{overflow:visible}
+.swatch .face{position:absolute;inset:0;border-radius:50%;overflow:hidden}
+.swatch[aria-pressed="true"]{box-shadow:0 0 0 2px var(--bg),0 0 0 4.5px var(--ring)}
+.swatch .check{position:absolute;right:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:var(--ring);color:var(--bg);display:none;place-items:center;z-index:2}
+.swatch .check svg{width:11px;height:11px}
+.swatch[aria-pressed="true"] .check{display:grid}
+.actions{display:flex;gap:6px;align-items:center;margin-left:auto;position:relative}
+.icon-btn{width:44px;height:44px;border:none;background:transparent;color:var(--ink);display:grid;place-items:center;border-radius:50%;padding:0}
+@media (hover:hover) and (pointer:fine){.icon-btn:hover{background:rgba(120,95,50,.10)}}
+.icon-btn:active{background:rgba(120,95,50,.16)}
+.moon-btn:active{transform:scale(.94)}
+.swatch:active{transform:scale(.95)}
+.moon-btn,.swatch{transition:transform .15s ease-out}
+button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+.icon-btn svg{width:22px;height:22px}
+.pop{position:absolute;right:0;bottom:56px;width:min(230px,calc(100vw - 32px));background:var(--pop);color:var(--pop-ink);border:1px solid var(--pop-line);border-radius:14px;box-shadow:0 16px 38px rgba(60,40,10,.22);padding:14px 16px;display:none;z-index:20}
+.pop.show{display:block}
+.pop label{display:block;font-size:12.5px;margin:0 0 4px;color:#7d6c56}
+.pop label+input{margin-bottom:12px}
+.pop input[type="range"]{width:100%;height:44px;accent-color:#8a6a3c}
+.pop label:last-of-type{margin-top:2px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);background:#2e2417;color:#fff6e6;padding:10px 17px;border-radius:999px;font-size:13.5px;box-shadow:0 14px 34px rgba(0,0,0,.3);opacity:0;pointer-events:none;transition:opacity .2s ease-out,transform .2s ease-out;z-index:50;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* on-screen equivalents for the Space / T keyboard actions */
+.txt-btn{height:44px;padding:0 13px;border-radius:999px;border:1px solid var(--pop-line);background:transparent;color:var(--ink);font-size:13.5px;white-space:nowrap}
+.txt-btn:active{background:rgba(120,95,50,.14)}
+@media (hover:hover) and (pointer:fine){.txt-btn:hover{background:rgba(120,95,50,.08)}}
+
+/* narrow screens: the photo and the stage share the same 3:2 ratio,
+   so nothing is ever cropped — only the chrome tightens up */
+@media(max-width:380px){
+  .swatches{gap:9px}
+  .swatch{width:46px;height:46px}
+  .actions{gap:4px;flex-wrap:wrap}
+  .txt-btn{padding:0 10px;font-size:12.5px}
+}
+
+/* reduced motion: state changes land instantly, the hand still
+   follows the pointer directly (that is input, not decoration) */
+@media (prefers-reduced-motion: reduce){
+  body,.stage img.cat,.stage img.fur-ghost,.hand,.moon-btn,.swatch{transition:none}
+  .toast{transition:opacity .15s}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="sr-only">撸猫模拟器</h1>
+  <p class="sr-only">在猫的头或背上划动就是抚摸。从尾巴根向外划，尾巴会被拉长并保持住；再摸一下头，尾巴恢复原状。键盘：空格摸背，T 键摸尾巴。</p>
+
+  <div class="stage in" id="stage" role="application" aria-label="撸猫区域：在猫身上滑动来抚摸它">
+    <img class="cat" id="catImg" src="assets/cat-black.webp" alt="黑猫墨墨趴在窗边的米色垫子上睡午觉" draggable="false">
+    <img class="tail-layer" id="tailImg" src="assets/cat-black.webp" alt="" draggable="false" aria-hidden="true">
+    <img class="fur-ghost" id="furGhost" src="assets/cat-black.webp" alt="" draggable="false" aria-hidden="true">
+    <canvas class="sheen" id="sheen" aria-hidden="true"></canvas>
+    <div class="vig"></div>
+
+    <!-- the real hand: a photo cut out from its white backdrop
+         (assets/hand-real.webp, transparent). The palm centre sits
+         at 52% across and 42% of the frame height (measured on the
+         cutout) — placeHand anchors the pointer exactly there, so
+         the palm itself presses where the user points. -->
+    <img class="hand" id="handEl" src="assets/hand-real.webp" alt="" draggable="false" aria-hidden="true">
+
+    <button class="moon-btn" id="nightBtn" aria-pressed="false" title="夜晚模式" aria-label="夜晚模式">
+      <svg id="moonIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13.2A8.5 8.5 0 1 1 10.8 4 6.8 6.8 0 0 0 20 13.2z"/></svg>
+      <svg id="sunIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" style="display:none"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>
+    </button>
+  </div>
+
+  <div class="toolbar">
+    <div class="swatches" id="swatches" role="group" aria-label="选择猫"></div>
+    <div class="actions">
+      <div class="pop" id="pop" role="group" aria-label="设置">
+        <label for="volRange">呼噜声音量</label>
+        <input type="range" id="volRange" min="0" max="100" value="70">
+        <label for="handRange">手掌大小</label>
+        <input type="range" id="handRange" min="80" max="130" value="100">
+      </div>
+      <button class="txt-btn" id="petBackBtn" aria-keyshortcuts="Space">摸背</button>
+      <button class="txt-btn" id="petTailBtn" aria-keyshortcuts="t">摸尾巴</button>
+      <button class="icon-btn" id="setBtn" aria-pressed="false" title="设置" aria-label="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.1"/><circle cx="9" cy="17" r="2.1"/></svg>
+      </button>
+      <button class="icon-btn" id="soundBtn" aria-pressed="false" title="呼噜声" aria-label="呼噜声开关">
+        <svg id="sndOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+        <svg id="sndOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:none"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4z" fill="currentColor" stroke="none"/><path d="M15.5 9a4.4 4.4 0 0 1 0 6M18.2 6.6a8 8 0 0 1 0 10.8"/></svg>
+      </button>
+      <button class="icon-btn" id="fsBtn" title="全屏" aria-label="全屏">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+"use strict";
+var CATS=[
+ {id:"black", name:"墨墨", breed:"黑猫", img:"assets/cat-black.webp", alt:"黑猫墨墨趴在窗边的米色垫子上睡午觉", pos:"56% 44%"},
+ {id:"orange", name:"大橘", breed:"橘猫", img:"assets/cat-orange.webp", alt:"橘猫大橘趴在窗边的米色垫子上睡午觉", pos:"56% 44%"},
+ {id:"calico", name:"花花", breed:"三花猫", img:"assets/cat-calico.webp", alt:"三花猫花花趴在窗边的垫子上睡午觉", pos:"56% 44%"},
+ {id:"white", name:"雪团", breed:"白猫", img:"assets/cat-white.webp", alt:"白色长毛猫雪团趴在窗边的绿色垫子上睡午觉", pos:"56% 44%"},
+ {id:"grey", name:"灰仔", breed:"狸花猫", img:"assets/cat-grey.webp", alt:"灰色狸花猫灰仔趴在窗边的垫子上睡午觉", pos:"56% 44%"},
+ {id:"tuxedo", name:"警长", breed:"奶牛猫", img:"assets/cat-tuxedo.webp", alt:"黑白奶牛猫警长趴在窗边的垫子上睡午觉", pos:"56% 44%"}
+];
+var $=function(id){return document.getElementById(id)};
+var stage=$("stage"), catImg=$("catImg"), furGhost=$("furGhost"), tailImg=$("tailImg"), hand=$("handEl");
+var state={cat:0, purr:0, sound:false, night:false, volume:0.7, handScale:1};
+var RM=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var pointerIn=true, pointerDown=false;
+var handPos={x:-300,y:-300}, handTarget={x:-300,y:-300};
+var lastX=null, lastY=null, lastStrokeAt=0, lastStrokeDir={x:0,y:0};
+var tailStretch=0; /* once stretched it stays — only a head stroke resets it */
+var stamps=[];
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove("show")},2400)}
+
+/* ---------- audio: soft synthesized purr (kept from the previous build) ---------- */
+var AC=null, purrGain=null;
+function ensureAudio(){
+ if(AC) return;
+ try{
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  purrGain=AC.createGain(); purrGain.gain.value=0;
+  var comp=AC.createDynamicsCompressor();
+  comp.threshold.value=-18; comp.knee.value=18; comp.ratio.value=6; comp.attack.value=0.01; comp.release.value=0.25;
+  purrGain.connect(comp); comp.connect(AC.destination);
+  var body=AC.createBiquadFilter(); body.type="lowpass"; body.frequency.value=320; body.Q.value=0.4;
+  body.connect(purrGain);
+  var pulse=AC.createGain(); pulse.gain.value=0.72; pulse.connect(body);
+  var pulseLFO=AC.createOscillator(); pulseLFO.type="sine"; pulseLFO.frequency.value=23;
+  var pulseDepth=AC.createGain(); pulseDepth.gain.value=0.28;
+  pulseLFO.connect(pulseDepth); pulseDepth.connect(pulse.gain); pulseLFO.start();
+  var breath=AC.createGain(); breath.gain.value=0.85; breath.connect(pulse);
+  var breathLFO=AC.createOscillator(); breathLFO.type="sine"; breathLFO.frequency.value=0.33;
+  var breathDepth=AC.createGain(); breathDepth.gain.value=0.15;
+  breathLFO.connect(breathDepth); breathDepth.connect(breath.gain); breathLFO.start();
+  function voice(freq,type,level){
+    var o=AC.createOscillator(); o.type=type; o.frequency.value=freq;
+    var g=AC.createGain(); g.gain.value=level;
+    o.connect(g); g.connect(breath); o.start();
+  }
+  voice(54,"sine",0.9); voice(108,"sine",0.32); voice(162,"triangle",0.10);
+  var len=2*AC.sampleRate, buf=AC.createBuffer(1,len,AC.sampleRate), ch=buf.getChannelData(0);
+  for(var i=0;i<len;i++) ch[i]=Math.random()*2-1;
+  var noise=AC.createBufferSource(); noise.buffer=buf; noise.loop=true;
+  var bp=AC.createBiquadFilter(); bp.type="bandpass"; bp.frequency.value=480; bp.Q.value=0.6;
+  var ng=AC.createGain(); ng.gain.value=0.05;
+  noise.connect(bp); bp.connect(ng); ng.connect(breath); noise.start();
+ }catch(e){ AC=null; }
+}
+
+/* ---------- zones (fractions of the photo; stage shows it uncropped) ---------- */
+function zoneAt(nx,ny){
+ if(nx>=0.10&&nx<=0.38&&ny>=0.14&&ny<=0.56) return "head";
+ if((nx>=0.76&&ny>=0.25&&ny<=0.82)||(nx>=0.69&&nx<0.80&&ny>=0.57&&ny<=0.82)) return "tail";
+ if(nx>=0.29&&nx<=0.79&&ny>=0.16&&ny<=0.72) return "back";
+ if(nx>=0.09&&nx<0.29&&ny>0.55&&ny<=0.78) return "back"; /* front legs */
+ return null;
+}
+
+/* ---------- fur: where the palm passes, the coat flattens and
+   catches the light, and the mark is gone the moment the hand
+   lifts. Why it used to be invisible: the effect was centred on
+   the fingertip anchor while the palm sat far below it, its radius
+   came from the old small hand (~53px), and the lift was only
+   brightness 1.08 with ~0.1-alpha sheen — under the palm-sized
+   hand all three are fixed: centre = palm centre = pointer,
+   radius = half the hand width, and a clearly stronger lift. ---- */
+var sheen=$("sheen"), sctx=sheen.getContext("2d"), sW=0, sH=0;
+function sizeSheen(){
+ var r=stage.getBoundingClientRect(); if(!r.width) return;
+ var dpr=Math.min(2,window.devicePixelRatio||1);
+ sW=r.width; sH=r.height;
+ sheen.width=Math.round(r.width*dpr); sheen.height=Math.round(r.height*dpr);
+ sctx.setTransform(dpr,0,0,dpr,0,0);
+ /* hand width is sized to the cat: the palm should span about the
+    cat's body width (back to belly in these side-view photos),
+    which measures ≈27% of the stage width. Clamp 80–380px; the
+    size slider (80–130%) multiplies on top. On a full desktop
+    stage (1424px) that lands on the 380px cap; on a 370px phone
+    stage it is ≈100px. The fur-ghost radius below derives from
+    this same width, so the sheen patch stays fitted to the palm. */
+ var hw=Math.max(80,Math.min(380,r.width*0.27))*state.handScale;
+ hand.style.width=hw+"px";
+ /* rest the hand on the cat's back before the pointer ever arrives */
+ if(handPos.x<0){ handPos.x=handTarget.x=r.width*0.47; handPos.y=handTarget.y=r.height*0.42; placeHand(0); }
+}
+window.addEventListener("resize",sizeSheen);
+window.addEventListener("load",sizeSheen);
+
+function stroke(x,y,dx,dy,zone){
+ var speed=Math.hypot(dx,dy); if(speed<0.5) return;
+ lastStrokeAt=Date.now(); lastStrokeDir.x=dx; lastStrokeDir.y=dy;
+ state.purr=Math.min(100,state.purr+Math.min(7,speed*0.16));
+ /* sheen trail */
+ if(!stroke._lx||Math.hypot(x-stroke._lx,y-stroke._ly)>14){
+   stroke._lx=x; stroke._ly=y;
+   stamps.push({x:x,y:y,angle:Math.atan2(dy,dx),age:0,life:RM?24:55});
+   if(stamps.length>40) stamps.shift();
+ }
+ /* tail: stroking outward stretches it — and it stays stretched */
+ if(zone==="tail"&&dx>2){
+   tailStretch=Math.min(30,tailStretch+dx*0.30);
+   applyTail(false);
+ }
+ /* head stroke: the tail snaps straight back to its hook, like the original */
+ if(zone==="head"&&tailStretch>0){ tailStretch=0; applyTail(true); }
+}
+function applyTail(snap){
+ if(tailStretch>0.4){
+   tailImg.style.transition=RM?"none":"transform .2s ease-out, opacity .2s ease-out";
+   tailImg.style.opacity=1;
+   tailImg.style.transform="translateX("+tailStretch.toFixed(1)+"px) scaleX("+(1+tailStretch/240).toFixed(3)+")";
+ } else {
+   tailImg.style.transition=RM?"none":(snap?"transform .2s ease-in-out, opacity .2s ease-in-out":"transform .25s ease-out, opacity .2s ease-out");
+   tailImg.style.transform="translateX(0px) scaleX(1)";
+   setTimeout(function(){ if(tailStretch<=0.4) tailImg.style.opacity=0; }, RM?30:(snap?200:240));
+ }
+}
+function drawSheen(){
+ if(!sW) { sizeSheen(); if(!sW) return; }
+ sctx.clearRect(0,0,sW,sH);
+ var hwNow=hand.offsetWidth||240;
+ /* sheen trail: one stamp per palm-step along the stroke, sized
+    from the palm (≈0.36 × hand width long) and strong enough to
+    read at a glance against the untouched coat */
+ var sLong=hwNow*0.36, sShort=hwNow*0.20;
+ for(var i=stamps.length-1;i>=0;i--){
+   var st=stamps[i]; st.age++;
+   var k=1-st.age/st.life; if(k<=0){stamps.splice(i,1); continue;}
+   sctx.save(); sctx.translate(st.x,st.y); sctx.rotate(st.angle);
+   var g=sctx.createRadialGradient(0,0,2,0,0,sLong);
+   g.addColorStop(0,"rgba(255,246,224,"+(0.30*k).toFixed(3)+")");
+   g.addColorStop(0.55,"rgba(24,18,10,"+(0.20*k).toFixed(3)+")");
+   g.addColorStop(1,"rgba(255,246,224,0)");
+   sctx.fillStyle=g;
+   sctx.beginPath(); sctx.ellipse(0,0,sLong,sShort,0,0,6.283); sctx.fill();
+   sctx.restore();
+ }
+ /* smoothed coat under the palm: the ghost copy is blurred a
+    touch (fur lying flat loses its grain) and lifted well past
+    the old 1.08, clipped to a palm-sized circle centred exactly
+    on the palm centre — handPos, which is the pointer itself */
+ var since=Date.now()-lastStrokeAt;
+ if(pointerIn&&since<300){
+   furGhost.style.opacity=0.9;
+   furGhost.style.clipPath="circle("+(hwNow*0.5).toFixed(0)+"px at "+handPos.x.toFixed(0)+"px "+handPos.y.toFixed(0)+"px)";
+   furGhost.style.transform="translate("+(lastStrokeDir.x*0.22).toFixed(1)+"px,"+(lastStrokeDir.y*0.22).toFixed(1)+"px) scale(1.02)";
+   furGhost.style.filter=state.night?"brightness(0.82) saturate(0.95) blur(1.2px)":"brightness(1.22) saturate(1.07) blur(1.2px)";
+ } else furGhost.style.opacity=0;
+}
+
+/* ---------- hand follow: the PALM CENTRE rides the pointer, so
+   the palm visibly presses onto the cat wherever the user points
+   (the old fingertip anchor left the palm trailing far below the
+   pointer, so the hand looked like it never reached the cat).
+   The photo frame is 683x2240; measured on the cutout, the palm
+   centre sits at 52% across and 42% down, so that exact point
+   rides the pointer and the arm pivots and tilts around it,
+   swinging toward a point on the bottom edge so the sleeve
+   always leaves the frame downwards. ---------- */
+var HAND_AX=0.52, HAND_AY=0.42, HAND_AR=2240/683;
+function placeHand(){
+ var r=stage.getBoundingClientRect(); if(!r.width) return;
+ var hw=hand.offsetWidth||240, hh=hw*HAND_AR;
+ var tilt=Math.atan2(r.width*0.52-handPos.x, Math.max(60,r.height-handPos.y))*57.3;
+ tilt=Math.max(-22,Math.min(22,tilt));
+ hand.style.left=(handPos.x-hw*HAND_AX)+"px";
+ hand.style.top=(handPos.y-hh*HAND_AY+(pointerDown?6:0))+"px";
+ hand.style.transform="rotate("+tilt.toFixed(1)+"deg)";
+ hand.style.transformOrigin=(HAND_AX*100)+"% "+(HAND_AY*100)+"%";
+}
+function loop(){
+ handPos.x+=(handTarget.x-handPos.x)*0.24;
+ handPos.y+=(handTarget.y-handPos.y)*0.24;
+ placeHand();
+ drawSheen();
+ requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------- pointer ---------- */
+function stagePoint(e){var r=stage.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,nx:(e.clientX-r.left)/r.width,ny:(e.clientY-r.top)/r.height}}
+stage.addEventListener("pointerenter",function(e){pointerIn=true;stage.classList.add("in");var p=stagePoint(e);handTarget.x=p.x;handTarget.y=p.y;handPos.x=p.x;handPos.y=p.y});
+stage.addEventListener("pointerleave",function(){pointerIn=false;stage.classList.remove("in");lastX=null});
+stage.addEventListener("pointerdown",function(e){
+ pointerDown=true; stage.setPointerCapture&&stage.setPointerCapture(e.pointerId);
+ ensureAudio(); if(AC&&AC.state==="suspended")AC.resume();
+ var p=stagePoint(e); handTarget.x=p.x; handTarget.y=p.y;
+ var z=zoneAt(p.nx,p.ny);
+ if(z){ state.purr=Math.min(100,state.purr+4); lastStrokeAt=Date.now(); lastStrokeDir.x=6; lastStrokeDir.y=2;
+   if(z==="head"&&tailStretch>0){ tailStretch=0; applyTail(true); } }
+});
+window.addEventListener("pointerup",function(){
+ pointerDown=false;
+ /* the original leaves no trace once the hand lifts */
+ for(var i=0;i<stamps.length;i++) stamps[i].age=Math.max(stamps[i].age,stamps[i].life-9);
+ lastStrokeAt=0;
+});
+stage.addEventListener("pointermove",function(e){
+ var p=stagePoint(e); handTarget.x=p.x; handTarget.y=p.y;
+ if(lastX===null){lastX=p.x;lastY=p.y;return}
+ var dx=p.x-lastX, dy=p.y-lastY; lastX=p.x; lastY=p.y;
+ if(Math.hypot(dx,dy)<1.2) return;
+ var z=zoneAt(p.nx,p.ny);
+ /* left of the tail base counts as the back, as the original explains */
+ if(z) stroke(p.x,p.y,dx,dy,z);
+});
+
+/* purr decay + audio level */
+setInterval(function(){
+ if(!pointerDown) state.purr=Math.max(0,state.purr-2.2);
+ if(purrGain&&AC){ var t=state.sound?(state.purr/100)*0.16*state.volume/0.7:0; purrGain.gain.setTargetAtTime(t,AC.currentTime,0.15); }
+},200);
+
+/* ---------- cats: fur-pattern circles, like the original's row ---------- */
+var sw=$("swatches");
+CATS.forEach(function(c,i){
+ var b=document.createElement("button"); b.className="swatch"; b.setAttribute("aria-pressed",i===0?"true":"false");
+ b.title=c.breed+" · "+c.name; b.setAttribute("aria-label","选择"+c.breed+c.name);
+ var face=document.createElement("span"); face.className="face";
+ var img=document.createElement("img"); img.src=c.img; img.alt=""; img.style.objectPosition=c.pos;
+ face.appendChild(img);
+ var chk=document.createElement("span"); chk.className="check"; chk.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>';
+ b.appendChild(face); b.appendChild(chk);
+ b.addEventListener("click",function(){selectCat(i)});
+ sw.appendChild(b);
+});
+function selectCat(i){
+ state.cat=i;
+ var c=CATS[i];
+ catImg.src=c.img; catImg.alt=c.alt; furGhost.src=c.img; tailImg.src=c.img;
+ tailStretch=0; applyTail(true); stamps=[];
+ Array.prototype.forEach.call(sw.children,function(el,j){el.setAttribute("aria-pressed",j===i?"true":"false")});
+}
+
+/* ---------- toolbar buttons ---------- */
+$("nightBtn").addEventListener("click",function(){
+ state.night=!state.night; document.body.classList.toggle("night",state.night);
+ this.setAttribute("aria-pressed",state.night);
+ $("moonIco").style.display=state.night?"none":"";
+ $("sunIco").style.display=state.night?"":"none";
+});
+$("soundBtn").addEventListener("click",function(){
+ state.sound=!state.sound; this.setAttribute("aria-pressed",state.sound);
+ $("sndOff").style.display=state.sound?"none":"";
+ $("sndOn").style.display=state.sound?"":"none";
+ if(state.sound){ ensureAudio(); if(AC&&AC.state==="suspended")AC.resume(); if(state.purr<25)state.purr=25; }
+});
+$("setBtn").addEventListener("click",function(){
+ var pop=$("pop"), open=pop.classList.toggle("show");
+ this.setAttribute("aria-pressed",open);
+});
+document.addEventListener("click",function(e){
+ if(!$("pop").contains(e.target)&&e.target!==$("setBtn")&&!$("setBtn").contains(e.target)){
+   $("pop").classList.remove("show"); $("setBtn").setAttribute("aria-pressed","false");
+ }
+});
+$("volRange").addEventListener("input",function(){ state.volume=this.value/100; });
+$("handRange").addEventListener("input",function(){ state.handScale=this.value/100; sizeSheen(); });
+$("fsBtn").addEventListener("click",function(){
+ try{
+   if(document.fullscreenElement) document.exitFullscreen();
+   else { var p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen(); if(p&&p.catch)p.catch(function(){toast("当前环境不支持全屏")}); }
+ }catch(e){ toast("当前环境不支持全屏"); }
+});
+
+/* keyboard, like the original: space = back, T = tail.
+   The two toolbar buttons run the very same actions, so every
+   keyboard move also has a reachable on-screen entry. */
+function petBack(){
+ var r=stage.getBoundingClientRect();
+ var x=r.width*0.52, y=r.height*0.44;
+ handTarget.x=x; handTarget.y=y;
+ for(var i=0;i<3;i++) stroke(x+i*16,y+3,26,4,"back");
+}
+function petTail(){
+ var r=stage.getBoundingClientRect();
+ var tx=r.width*0.79, ty=r.height*0.55;
+ handTarget.x=tx; handTarget.y=ty;
+ stroke(tx,ty,30,6,"tail"); stroke(tx+20,ty+4,30,6,"tail");
+}
+$("petBackBtn").addEventListener("click",petBack);
+$("petTailBtn").addEventListener("click",petTail);
+document.addEventListener("keydown",function(e){
+ if(e.repeat) return;
+ /* leave keys to focused controls, so Space still activates a
+    focused button instead of petting the cat's back */
+ if(e.target&&e.target.closest&&e.target.closest("button,input,select,textarea,a")) return;
+ if(e.code==="Space"){ e.preventDefault(); petBack(); }
+ else if(e.key==="t"||e.key==="T"){ petTail(); }
+});
+
+sizeSheen();
+})();
+</script>
+</body>
+</html>
